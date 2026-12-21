@@ -147,6 +147,7 @@ export default class KeyPointInstance extends InstanceBase {
 		}
 		this.socket = null
 		this.connected = false
+		this.lastReply = 0
 	}
 
 	get targetPort() {
@@ -200,6 +201,9 @@ export default class KeyPointInstance extends InstanceBase {
 				else changed.add(key)
 			}
 		}
+		// Back after a dropout: changes sent meanwhile were lost, and KeyPoint only resends
+		// everything by itself to a controller it hasn't heard from for a while.
+		if (!this.connected && this.lastReply !== 0) this.sendRaw(`${PREFIX}/feedbacks/refresh`)
 		this.lastReply = Date.now()
 		if (!this.connected) {
 			this.connected = true

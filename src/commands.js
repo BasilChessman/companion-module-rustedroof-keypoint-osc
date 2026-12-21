@@ -5,6 +5,10 @@ import { textArg } from './osc.js'
 const PREFIX = '/keypoint'
 
 const int = (n) => ({ type: 'i', value: Math.round(Number(n)) })
+// A number option can hold an expression or variable. If that gives no usable number, send
+// nothing: encoded as is it would become 0, and "go to slide 0" goes to the first slide.
+const usable = (n, min = 0) =>
+	n !== '' && n !== null && typeof n !== 'boolean' && Number(n) >= min && Number(n) <= 0x7fffffff
 const msg = (path, args = []) => ({ address: `${PREFIX}/${path}`, args })
 
 const onOffToggle = {
@@ -31,7 +35,7 @@ const COMMANDS = {
 		name: 'Go to slide',
 		description: 'PowerPoint restarts the show at the slide (a brief flicker).',
 		options: [slideNumber],
-		build: (o) => msg('goto/slide', [int(o.slide)]),
+		build: (o) => (usable(o.slide, 1) ? msg('goto/slide', [int(o.slide)]) : null),
 	},
 	goto_first: { name: 'Go to first slide', options: [], build: () => msg('goto/slide/first') },
 	goto_last: { name: 'Go to last slide', options: [], build: () => msg('goto/slide/last') },
@@ -55,7 +59,7 @@ const COMMANDS = {
 				],
 			},
 		],
-		build: (o) => msg(o.hidden === 'unhide' ? 'slide/unhide' : 'slide/hide', [int(o.slide)]),
+		build: (o) => (usable(o.slide, 1) ? msg(o.hidden === 'unhide' ? 'slide/unhide' : 'slide/hide', [int(o.slide)]) : null),
 	},
 	start: {
 		name: 'Start slide show',
@@ -70,7 +74,7 @@ const COMMANDS = {
 				asInteger: true,
 			},
 		],
-		build: (o) => msg('slideshow/start', Number(o.slide) > 0 ? [int(o.slide)] : []),
+		build: (o) => (usable(o.slide) ? msg('slideshow/start', Number(o.slide) > 0 ? [int(o.slide)] : []) : null),
 	},
 	start_current: { name: 'Start slide show from current slide', options: [], build: () => msg('slideshow/start/current') },
 	start_section: {
@@ -142,12 +146,17 @@ const COMMANDS = {
 			{ id: 'ms', type: 'number', label: 'Milliseconds', default: 10000, min: 0, max: 86400000, asInteger: true },
 		],
 		build: (o) =>
-			msg(`media/goto/position/${['back', 'fromstart', 'beforeend'].includes(o.mode) ? o.mode : 'forward'}`, [int(o.ms)]),
+			usable(o.ms)
+				? msg(`media/goto/position/${['back', 'fromstart', 'beforeend'].includes(o.mode) ? o.mode : 'forward'}`, [int(o.ms)])
+				: null,
 	},
 	media_seek_percent: {
 		name: 'Media: seek to percent (PowerPoint)',
 		options: [{ id: 'percent', type: 'number', label: 'Percent', default: 50, min: 0, max: 100, step: 1 }],
-		build: (o) => msg('media/goto/position/percent', [{ type: 'f', value: Math.min(Math.max(Number(o.percent) || 0, 0), 100) }]),
+		build: (o) =>
+			usable(o.percent, -Infinity)
+				? msg('media/goto/position/percent', [{ type: 'f', value: Math.min(Math.max(Number(o.percent), 0), 100) }])
+				: null,
 	},
 	media_bookmark: {
 		name: 'Media: next / previous bookmark (PowerPoint)',

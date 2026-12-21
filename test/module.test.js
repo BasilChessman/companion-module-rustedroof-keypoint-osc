@@ -4,6 +4,7 @@ import { encodeMessage, decodePacket, messageText, textArg } from '../src/osc.js
 import { COMMANDS } from '../src/commands.js'
 import { KeyPointState, formatTime } from '../src/state.js'
 import { VARIABLES } from '../src/variables.js'
+import { createFakeContext, loadLikeCompanion } from './fake-context.js'
 
 const s = (value) => ({ type: 's', value })
 const i = (value) => ({ type: 'i', value })
@@ -228,4 +229,34 @@ test('formatTime', () => {
 	assert.equal(formatTime(''), '')
 	assert.equal(formatTime(1, true), '0:01')
 	assert.equal(formatTime(60000, true), '1:00')
+})
+
+test('commands: a number that is missing or not a number sends nothing', () => {
+	for (const bad of [undefined, null, '', 'abc', NaN, 1e12, true]) {
+		assert.equal(COMMANDS.goto_slide.build({ slide: bad }), null, `goto ${bad}`)
+		assert.equal(COMMANDS.slide_visibility.build({ slide: bad }), null, `hide ${bad}`)
+		assert.equal(COMMANDS.start.build({ slide: bad }), null, `start ${bad}`)
+		assert.equal(COMMANDS.media_seek.build({ mode: 'fromstart', ms: bad }), null, `seek ${bad}`)
+		assert.equal(COMMANDS.media_seek_percent.build({ percent: bad }), null, `percent ${bad}`)
+	}
+	assert.equal(COMMANDS.goto_slide.build({ slide: 0 }), null)
+	assert.deepEqual(COMMANDS.goto_slide.build({ slide: '4' }).args, [i(4)]) // from a variable
+	assert.deepEqual(COMMANDS.media_seek_percent.build({ percent: -5 }).args, [{ type: 'f', value: 0 }])
+})
+
+test('connection: asks for everything again after a dropout', async () => {
+	const { ctor } = await loadLikeCompanion(new URL('../src/main.js', import.meta.url).href)
+	const { context } = createFakeContext()
+	const instance = new ctor(context)
+	const sent = []
+	instance.sendRaw = (address) => sent.push(address)
+	const pong = encodeMessage('/keypoint/pong', [s('x')])
+	const from = { address: '127.0.0.1' }
+	instance.receive(pong, from)
+	assert.equal(instance.connected, true)
+	assert.deepEqual(sent, []) // the first connection already asked
+	instance.connected = false // what tick() does after 8 s of silence
+	instance.receive(pong, from)
+	instance.receive(pong, from)
+	assert.deepEqual(sent, ['/keypoint/feedbacks/refresh'])
 })

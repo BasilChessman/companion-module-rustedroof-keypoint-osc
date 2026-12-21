@@ -12,7 +12,7 @@ export default function UpdateActions(self) {
 				if (message) {
 					self.send(message)
 				} else {
-					self.log('warn', `${command.name}: missing a value, nothing sent`)
+					self.log('warn', `${command.name}: missing or invalid value, nothing sent`)
 				}
 			},
 		}
