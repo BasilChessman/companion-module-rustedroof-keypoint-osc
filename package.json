@@ -1,6 +1,6 @@
 {
 	"name": "companion-module-rustedroof-keypoint-osc",
-	"version": "0.4.3",
+	"version": "0.4.4",
 	"description": "Bitfocus Companion module for KeyPoint OSC (PowerPoint for Mac and Keynote)",
 	"type": "module",
 	"main": "src/main.js",
